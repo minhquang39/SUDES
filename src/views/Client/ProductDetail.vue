@@ -480,6 +480,8 @@ import { useCartStore } from '@/stores/cart'
 import { useRecentWatchStore } from '@/stores/recentwatch'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from 'vue-toast-notification'
+import { logError } from '@/utils/logger'
+import { useApiCache } from '@/composables/useApiCache'
 import 'vue-toast-notification/dist/theme-sugar.css'
 import ProductDetailSkeleton from '@/components/Skeleton/ProductDetailSkeleton.vue'
 import BreadCrumb from '@/components/Body/BreadCrumb.vue'
@@ -505,6 +507,7 @@ export default {
     const authStore = useAuthStore()
     const recentWatchStore = useRecentWatchStore()
     const route = useRoute()
+    const { cachedFetch } = useApiCache()
     const thumbsSwiper = ref(null)
     const mainSwiper = ref(null)
     const activeThumbIndex = ref(0)
@@ -571,26 +574,30 @@ export default {
       try {
         await new Promise((resolve) => setTimeout(resolve, 1000))
 
-        const productResponse = await apiClient.get(`/admin/product/${slug}`)
-        if (productResponse.status === 200) {
-          product.value = productResponse.data.data || {}
-          console.log(product.value)
-          productId.value = productResponse.data.data._id
-          // Reset currentVariant if product variants change
-          currentVariant.value = 0
-          recentWatchStore.addRecentWatch(productId.value)
+        // Cache product theo slug — TTL 5 phút
+        const productData = await cachedFetch(
+          `product-detail-${slug}`,
+          () => apiClient.get(`/admin/product/${slug}`).then((r) => r.data.data),
+          5 * 60 * 1000,
+        )
 
-          if (authStore.isAuthenticated) {
-            recentWatch.value = recentWatchStore.recentWatch
-            recentWatchStore.getRecentWatchFromApi()
-          }
-          const reviewResponse = await apiClient.get(`/account/product/${productId.value}/reviews`)
-          if (reviewResponse.status === 200) {
-            reviews.value = reviewResponse.data.data.reviews || []
-          }
+        product.value = productData || {}
+        productId.value = productData._id
+        currentVariant.value = 0
+        recentWatchStore.addRecentWatch(productId.value)
+
+        if (authStore.isAuthenticated) {
+          recentWatch.value = recentWatchStore.recentWatch
+          recentWatchStore.getRecentWatchFromApi()
+        }
+
+        // Reviews không cache — cần luôn mới nhất
+        const reviewResponse = await apiClient.get(`/account/product/${productId.value}/reviews`)
+        if (reviewResponse.status === 200) {
+          reviews.value = reviewResponse.data.data.reviews || []
         }
       } catch (error) {
-        console.error('Error fetching product:', error)
+        logError('Error fetching product:', error)
         product.value = {}
       }
 
@@ -740,7 +747,6 @@ export default {
         slug: product.value.slug,
         name: product.value.name,
       }
-      console.log(data)
       cartStore.addToCart(data)
       $toast.success('Đã thêm vào giỏ hàng', {
         duration: 1000,

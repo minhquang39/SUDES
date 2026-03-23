@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { useAuthStore } from './auth'
 import apiClient from '@/utils/axios'
+import { log, logError } from '@/utils/logger'
 
 export const useCartStore = defineStore('cart', {
   state: () => ({
@@ -16,18 +17,17 @@ export const useCartStore = defineStore('cart', {
       if (this.isLoggedIn) {
         const response = await apiClient.post('/account/cart/merge', this.cart)
         if (response.status === 200) {
-          console.log('Merge cart succefull')
+          log('Merge cart successful')
         }
       }
     },
 
     async addToCart(product) {
-      if (
-        this.cart.find((item) => item.productId === product.productId && item.SKU === product.SKU)
-      ) {
-        this.cart.find(
-          (item) => item.productId === product.productId && item.SKU === product.SKU,
-        ).quantity += product.quantity
+      const existing = this.cart.find(
+        (item) => item.productId === product.productId && item.SKU === product.SKU,
+      )
+      if (existing) {
+        existing.quantity += product.quantity
       } else {
         this.cart.push(product)
       }
@@ -44,7 +44,7 @@ export const useCartStore = defineStore('cart', {
             name: product.name,
           })
         } catch (error) {
-          console.error('Error adding to cart:', error)
+          logError('Error adding to cart:', error)
         }
       }
     },
@@ -56,10 +56,9 @@ export const useCartStore = defineStore('cart', {
           if (response.status === 200) {
             this.cart = response.data.data.items
             this.saveLocalCart()
-            console.log(this.cart)
           }
         } catch (error) {
-          console.error('Error getting cart:', error)
+          logError('Error getting cart:', error)
         }
       }
     },
@@ -87,7 +86,7 @@ export const useCartStore = defineStore('cart', {
             this.saveLocalCart()
           }
         } catch (error) {
-          console.error('Error updating quantity:', error)
+          logError('Error updating quantity:', error)
         }
       } else {
         // Nếu chưa đăng nhập, cập nhật local cart
@@ -124,7 +123,7 @@ export const useCartStore = defineStore('cart', {
             this.saveLocalCart()
           }
         } catch (error) {
-          console.error('Error removing item:', error)
+          logError('Error removing item:', error)
         }
       } else {
         this.cart = this.cart.filter(

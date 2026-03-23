@@ -101,23 +101,32 @@ import { ref, onMounted } from 'vue'
 import TwoSquare from '../Icon/TwoSquare.vue'
 import { ChevronRightIcon, ChevronDownIcon } from '@heroicons/vue/24/solid'
 import apiClient from '@/utils/axios'
+import { useApiCache } from '@/composables/useApiCache'
+
 export default {
   components: { TwoSquare, ChevronRightIcon, ChevronDownIcon },
   setup() {
     const categories = ref([])
     const policies = ref([])
+    const { cachedFetch } = useApiCache()
 
     onMounted(async () => {
-      const [categoriesResponse, policiesResponse] = await Promise.all([
-        apiClient.get('/admin/category/parent'),
-        apiClient.get('/admin/policy'),
+      const [cats, pols] = await Promise.all([
+        // TTL 10 phút — categories hầu như không thay đổi
+        cachedFetch(
+          'navbar-categories',
+          () => apiClient.get('/admin/category/parent').then((r) => r.data.data),
+          10 * 60 * 1000,
+        ),
+        // TTL 10 phút — policies cũng hiếm khi thay đổi
+        cachedFetch(
+          'navbar-policies',
+          () => apiClient.get('/admin/policy').then((r) => r.data.data),
+          10 * 60 * 1000,
+        ),
       ])
-      if (categoriesResponse.status === 200) {
-        categories.value = categoriesResponse.data.data
-      }
-      if (policiesResponse.status === 200) {
-        policies.value = policiesResponse.data.data
-      }
+      categories.value = cats
+      policies.value = pols
     })
 
     return { categories, policies }

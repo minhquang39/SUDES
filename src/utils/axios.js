@@ -1,7 +1,5 @@
 import axios from 'axios'
-import { useToast } from 'vue-toast-notification'
-
-const $toast = useToast()
+import { logError } from '@/utils/logger'
 
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
@@ -26,38 +24,32 @@ apiClient.interceptors.request.use(
 
     return config
   },
-  (error) => {
-    return Promise.reject(error)
-  },
+  (error) => Promise.reject(error),
 )
 
 // Response interceptor
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
-    // Log error details for debugging
-    console.error('API Error:', {
+  async (error) => {
+    logError('API Error:', {
       url: error.config?.url,
       method: error.config?.method,
       status: error.response?.status,
       data: error.response?.data,
-      headers: error.config?.headers,
     })
 
-    // Handle specific error cases
     if (error.response?.status === 401) {
-      // Token expired or invalid
+      // Token hết hạn hoặc không hợp lệ — dùng Vue Router để redirect,
+      // tránh reload toàn trang và mất Vue state
       localStorage.removeItem('token')
-      window.location.href = '/account/login'
+      const { default: router } = await import('@/router')
+      router.push({ name: 'login' })
     } else if (error.response?.status === 403) {
-      // Forbidden
-      console.error('Access forbidden')
+      logError('Access forbidden:', error.config?.url)
     } else if (error.response?.status === 404) {
-      // Not found
-      console.error('Resource not found')
+      logError('Resource not found:', error.config?.url)
     } else if (error.response?.status === 500) {
-      // Server error
-      console.error('Server error')
+      logError('Server error:', error.config?.url)
     }
 
     return Promise.reject(error)

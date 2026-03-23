@@ -27,7 +27,7 @@
         <!-- Products grid -->
         <div class="overflow-x-auto scroll-smooth hide-scrollbar">
           <div class="flex md:grid md:grid-cols-4 py-5 gap-4 min-w-[100%]">
-            <router-link
+            <div
               v-if="displayProductCategory && displayProductCategory.length > 0"
               v-for="product in displayProductCategory.filter((p) => p.status === 'active')"
               :key="product._id"
@@ -37,7 +37,7 @@
               }"
             >
               <ProductCard :product="product" />
-            </router-link>
+            </div>
             <div v-else class="col-span-4">
               <div class="text-center text-[##856404] bg-[#fff3cd] text-[16px] font-normal p-2">
                 Hiện tại chưa có sản phẩm nào trong danh mục này!...
@@ -54,35 +54,28 @@
 </template>
 
 <script setup>
-import { onMounted, ref, defineProps, computed } from 'vue'
+import { onMounted, ref, computed } from 'vue'
 import apiClient from '@/utils/axios'
+import { useApiCache } from '@/composables/useApiCache'
 import TextRoboto from '../Icon/TextRoboto.vue'
 import TwoSquareSeperate from '../Icon/TwoSquareSeperate.vue'
 import ProductCard from './ProductCard.vue'
 import SeeMore from '../Icon/SeeMore.vue'
 
-// Define props
 const props = defineProps({
-  categoryId: {
-    type: String,
-    required: true,
-  },
-  title: {
-    type: String,
-    default: 'Yến sào Sudes Nest',
-  },
-  mainText: {
-    type: String,
-    default: 'Tổ Yến',
-  },
+  categoryId: { type: String, required: true },
+  title: { type: String, default: 'Yến sào Sudes Nest' },
+  mainText: { type: String, default: 'Tổ Yến' },
 })
 
+const { cachedFetch } = useApiCache()
 const currentIndex = ref(0)
 const category = ref(null)
 const products = ref(null)
 const categorySlug = ref(null)
 
 const displayProductCategory = computed(() => {
+  if (!products.value || !firstFourCategories.value.length) return []
   return products.value.filter((product) =>
     product.category.includes(firstFourCategories.value[currentIndex.value]._id),
   )
@@ -95,14 +88,20 @@ const firstFourCategories = computed(() => {
 
 onMounted(async () => {
   try {
-    const response = await apiClient.get(`/admin/category/parent/${props.categoryId}`)
-    if (response.status === 200) {
-      category.value = response.data.data.category
-      products.value = response.data.data.products
-      categorySlug.value = response.data.data.category.slug
-    }
+    // Cache theo categoryId — TTL 5 phút
+    const data = await cachedFetch(
+      `category-section-${props.categoryId}`,
+      async () => {
+        const res = await apiClient.get(`/admin/category/parent/${props.categoryId}`)
+        return res.data.data
+      },
+      5 * 60 * 1000,
+    )
+    category.value = data.category
+    products.value = data.products
+    categorySlug.value = data.category.slug
   } catch (error) {
-    console.log(error)
+    // Lỗi đã được log bởi axios interceptor
   }
 })
 </script>

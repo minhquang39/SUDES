@@ -252,8 +252,11 @@
 import TwoSquareSeperate from '@/components/Icon/TwoSquareSeperate.vue'
 import { ref, onMounted, computed } from 'vue'
 import apiClient from '@/utils/axios'
+import { useApiCache } from '@/composables/useApiCache'
 import ProductCard from '../../components/Body/ProductCard.vue'
 import CategoryDetailSkeleton from '@/components/Skeleton/CategoryDetailSkeleton.vue'
+
+const { cachedFetch } = useApiCache()
 const categories = ref([])
 const products = ref([])
 const currentPage = ref(1)
@@ -281,13 +284,19 @@ const selectSort = (value) => {
 
 const fetchProducts = async (page = 1) => {
   try {
-    const response = await apiClient.get(`/admin/product?page=${page}&limit=${limit.value}`)
-    products.value = response.data.data.product
-    totalPage.value = response.data.data.pagination.totalPage
+    const data = await cachedFetch(
+      `all-products-page-${page}`,
+      () =>
+        apiClient
+          .get(`/admin/product?page=${page}&limit=${limit.value}`)
+          .then((r) => r.data.data),
+      5 * 60 * 1000,
+    )
+    products.value = data.product
+    totalPage.value = data.pagination.totalPage
     currentPage.value = page
-  } catch (error) {
-    console.log(error)
-  } finally {
+  } catch {
+    // Lỗi đã được log bởi axios interceptor
   }
 }
 
@@ -329,18 +338,27 @@ const sortedProducts = computed(() => {
 
 onMounted(async () => {
   window.scrollTo(0, 0, { behavior: 'smooth' })
-  await new Promise((resolve) => setTimeout(resolve, 1500))
   try {
     isLoading.value = true
-    const [category, product] = await Promise.all([
-      apiClient.get('/admin/category/parent'),
-      apiClient.get('/admin/product?page=1&limit=10'),
+    const [cats, productData] = await Promise.all([
+      // Dùng chung cache key với NavBar — không fetch 2 lần
+      cachedFetch(
+        'navbar-categories',
+        () => apiClient.get('/admin/category/parent').then((r) => r.data.data),
+        10 * 60 * 1000,
+      ),
+      cachedFetch(
+        'all-products-page-1',
+        () =>
+          apiClient.get('/admin/product?page=1&limit=10').then((r) => r.data.data),
+        5 * 60 * 1000,
+      ),
     ])
-    categories.value = category.data.data
-    products.value = product.data.data.product
-    totalPage.value = product.data.data.pagination.totalPage
-  } catch (error) {
-    console.log(error)
+    categories.value = cats
+    products.value = productData.product
+    totalPage.value = productData.pagination.totalPage
+  } catch {
+    // Lỗi đã được log bởi axios interceptor
   } finally {
     isLoading.value = false
   }

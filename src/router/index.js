@@ -4,15 +4,7 @@ import DefaultLayout from '@/layout/DefaultLayout.vue'
 import AdminLayout from '@/layout/AdminLayout.vue'
 
 import HomeView from '@/views/Client/HomeView.vue'
-import LoginView from '@/views/Client/LoginView.vue'
-import RegisterView from '@/views/Client/RegisterView.vue'
-import OTPView from '@/views/Client/OTPView.vue'
 import NotFoundView from '@/views/Client/NotFoundView.vue'
-import ForgotPasswordView from '@/views/Client/ForgotPasswordView.vue'
-import ResetPasswordView from '@/views/Client/ResetPasswordView.vue'
-import AdminLogin from '@/views/Admin/AdminLogin.vue'
-import DashBoard from '@/views/Admin/DashBoard.vue'
-import AdminLoadingScreen from '@/views/Admin/AdminLoadingScreen.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -92,7 +84,7 @@ const router = createRouter({
         {
           path: '/account/login',
           name: 'login',
-          component: LoginView,
+          component: () => import('@/views/Client/LoginView.vue'),
           meta: {
             isHeader: true,
             isFooter: true,
@@ -102,7 +94,7 @@ const router = createRouter({
         {
           path: '/account/register',
           name: 'register',
-          component: RegisterView,
+          component: () => import('@/views/Client/RegisterView.vue'),
           meta: {
             isHeader: true,
             isFooter: true,
@@ -112,7 +104,7 @@ const router = createRouter({
         {
           path: '/account/verify',
           name: 'verify',
-          component: OTPView,
+          component: () => import('@/views/Client/OTPView.vue'),
           meta: {
             isHeader: false,
             isFooter: false,
@@ -122,7 +114,7 @@ const router = createRouter({
         {
           path: '/account/forgot-password',
           name: 'forgot-password',
-          component: ForgotPasswordView,
+          component: () => import('@/views/Client/ForgotPasswordView.vue'),
           meta: {
             isHeader: false,
             isFooter: false,
@@ -132,7 +124,7 @@ const router = createRouter({
         {
           path: '/account/reset-password',
           name: 'reset-password',
-          component: ResetPasswordView,
+          component: () => import('@/views/Client/ResetPasswordView.vue'),
           meta: {
             isHeader: false,
             isFooter: false,
@@ -213,12 +205,12 @@ const router = createRouter({
         {
           path: 'login',
           name: 'admin-login',
-          component: AdminLogin,
+          component: () => import('@/views/Admin/AdminLogin.vue'),
         },
         {
           path: 'loading',
           name: 'admin-loading',
-          component: AdminLoadingScreen,
+          component: () => import('@/views/Admin/AdminLoadingScreen.vue'),
           meta: {
             requiresAdmin: false,
           },
@@ -226,7 +218,7 @@ const router = createRouter({
         {
           path: 'dashboard',
           name: 'admin-dashboard',
-          component: DashBoard,
+          component: () => import('@/views/Admin/DashBoard.vue'),
           meta: {
             requiresAdmin: true,
           },
@@ -335,6 +327,7 @@ const router = createRouter({
   ],
 })
 
+// Navigation guard
 router.beforeEach((to, from, next) => {
   const authStore = useAuthStore()
 

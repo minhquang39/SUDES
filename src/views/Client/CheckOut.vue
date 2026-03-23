@@ -41,7 +41,7 @@ bun <template>
             <input
               type="email"
               placeholder="Email"
-              :value="authStore.user.email"
+              :value="authStore.user?.email"
               disabled
               class="w-full border rounded-md p-2 bg-gray-200"
             />
@@ -317,13 +317,14 @@ bun <template>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useCartStore } from '@/stores/cart'
 import { useAddressStore } from '@/stores/address'
 import { useAuthStore } from '@/stores/auth'
 import apiClient from '@/utils/axios'
 import { useToast } from 'vue-toast-notification'
 import { useRouter } from 'vue-router'
+import { logError } from '@/utils/logger'
 
 const $toast = useToast()
 const router = useRouter()
@@ -499,38 +500,21 @@ const handleCheckout = async () => {
       }
     }
 
-    switch (paymentMethod.value) {
-      case 'bank_transfer':
-        console.log('Chuyển khoản')
-        const response = await apiClient.post('/account/order', orderData)
+    const response = await apiClient.post('/account/order', orderData)
 
-        if (response.status === 200 || response.status === 201) {
-          $toast.success('Đặt hàng thành công!')
+    if (response.status === 200 || response.status === 201) {
+      $toast.success('Đặt hàng thành công!')
+      cartStore.cart = []
 
-          // Chuyển hướng đến trang cảm ơn với orderId
-          const orderId = response.data.data?._id || response.data.data?.id || ''
-          router.push({
-            path: '/thank-you',
-            query: orderId ? { orderId } : {},
-          })
-        }
-        break
-      case 'cod':
-        console.log('Thanh toán khi nhận hàng')
-        const codResponse = await apiClient.post('/account/order', orderData)
-
-        if (codResponse.status === 200 || codResponse.status === 201) {
-          $toast.success('Đặt hàng thành công!')
-          cartStore.cart = []
-          // Chuyển hướng đến trang cảm ơn với orderId
-          router.push({
-            path: '/thank-you',
-          })
-        }
-        break
+      if (paymentMethod.value === 'bank_transfer') {
+        const orderId = response.data.data?._id || response.data.data?.id || ''
+        router.push({ path: '/thank-you', query: orderId ? { orderId } : {} })
+      } else {
+        router.push({ path: '/thank-you' })
+      }
     }
   } catch (error) {
-    console.error('Error creating order:', error)
+    logError('Error creating order:', error)
     $toast.error(error.response?.data?.message || 'Đặt hàng thất bại, vui lòng thử lại sau')
   } finally {
     isLoading.value = false
@@ -632,14 +616,8 @@ const handlePayPalCheckout = async () => {
     const response = await apiClient.post('/account/payment/paypal')
 
     if (response.status === 200 || response.status === 201) {
-      const orderId = response.data.data?._id || response.data.data?.id
-
-      console.log(response.data.data)
-
       window.location.href = response.data.data.approvalLink
     }
-
-    console.log(orderData)
   } catch (error) {
     console.error('Error creating order:', error)
     $toast.error(error.response?.data?.message || 'Đặt hàng thất bại, vui lòng thử lại sau')

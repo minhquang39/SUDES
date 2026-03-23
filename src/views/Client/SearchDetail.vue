@@ -45,6 +45,7 @@
 import { ref, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import apiClient from '@/utils/axios'
+import { useApiCache } from '@/composables/useApiCache'
 import ProductCard from '@/components/Body/ProductCard.vue'
 export default {
   components: {
@@ -57,6 +58,7 @@ export default {
     const products = ref([])
     const error = ref(null)
     const totalProducts = ref(0)
+    const { cachedFetch } = useApiCache()
 
     // Hàm để trích xuất từ khóa tìm kiếm từ URL
     const extractSearchQuery = () => {
@@ -72,26 +74,25 @@ export default {
 
     // Hàm gọi API tìm kiếm sản phẩm
     const searchProducts = async () => {
-      if (!searchQuery.value || searchQuery.value.trim().length === 0) {
-        return
-      }
+      if (!searchQuery.value || searchQuery.value.trim().length === 0) return
 
       isSearching.value = true
       error.value = null
 
       try {
-        const response = await apiClient.get(
-          `/admin/product?search=${encodeURIComponent(searchQuery.value.trim())}`,
+        const keyword = searchQuery.value.trim()
+        // Cache kết quả tìm kiếm theo keyword — TTL 2 phút
+        const data = await cachedFetch(
+          `search-${keyword.toLowerCase()}`,
+          () =>
+            apiClient
+              .get(`/admin/product?search=${encodeURIComponent(keyword)}`)
+              .then((r) => r.data.data),
+          2 * 60 * 1000,
         )
-        console.log(response.data.data)
-        if (response.data && response.data.data) {
-          products.value = response.data.data.product
-          totalProducts.value = response.data.data.pagination.total
-        } else {
-          products.value = []
-        }
+        products.value = data?.product ?? []
+        totalProducts.value = data?.pagination?.total ?? 0
       } catch (err) {
-        console.error('API Search Error:', err)
         error.value = `Lỗi khi tìm kiếm: ${err.message || 'Không xác định'}`
         products.value = []
       } finally {

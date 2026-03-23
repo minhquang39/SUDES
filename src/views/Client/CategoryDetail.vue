@@ -226,6 +226,7 @@
 <script>
 import TwoSquareSeperate from '@/components/Icon/TwoSquareSeperate.vue'
 import apiClient from '@/utils/axios'
+import { useApiCache } from '@/composables/useApiCache'
 import ProductCard from '../../components/Body/ProductCard.vue'
 import CategoryDetailSkeleton from '@/components/Skeleton/CategoryDetailSkeleton.vue'
 import BreadCrumb from '@/components/Body/BreadCrumb.vue'
@@ -235,6 +236,9 @@ export default {
     TwoSquareSeperate,
     ProductCard,
     CategoryDetailSkeleton,
+  },
+  setup() {
+    return { ...useApiCache() }
   },
   data() {
     return {
@@ -295,52 +299,35 @@ export default {
     async loadCategoryData(categorySlug) {
       if (!categorySlug) return
 
-      if (this.initialLoading) {
-        console.log('Initial loading is true')
-      } else {
+      if (!this.initialLoading) {
         this.isLoading = true
       }
 
-      console.log(
-        'Loading data for slug:',
-        categorySlug,
-        'isLoading:',
-        this.isLoading,
-        'initialLoading:',
-        this.initialLoading,
-      )
-
       try {
-        await new Promise((resolve) => setTimeout(resolve, 1500))
-
-        const response = await apiClient.get(`/admin/category/slug/${categorySlug}`)
-        this.categories = response.data.data.category
-        this.products = response.data.data.products
-
-        this.isLoading = false
-        this.initialLoading = false
+        // Cache theo slug — TTL 5 phút. Xóa setTimeout(1500) giả tạo
+        const data = await this.cachedFetch(
+          `category-detail-${categorySlug}`,
+          async () => {
+            const res = await apiClient.get(`/admin/category/slug/${categorySlug}`)
+            return res.data.data
+          },
+          5 * 60 * 1000,
+        )
+        this.categories = data.category
+        this.products = data.products
       } catch (error) {
-        console.log('Error loading data:', error)
+        // Lỗi đã được log bởi axios interceptor
+      } finally {
         this.isLoading = false
         this.initialLoading = false
       }
     },
   },
-  beforeCreate() {
-    console.log('beforeCreate called')
-  },
   created() {
-    console.log(
-      'Component created, initialLoading:',
-      this.initialLoading,
-      'isLoading:',
-      this.isLoading,
-    )
     this.loadCategoryData(this.$route.params.slug)
   },
   watch: {
     '$route.params.slug': function (newSlug) {
-      console.log('Slug changed to:', newSlug)
       this.loadCategoryData(newSlug)
     },
   },
